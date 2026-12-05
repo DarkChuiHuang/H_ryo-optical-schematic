@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ryo 三维光路图"
+  short_description: "用 Blender MCP 将二维光路渲染为明亮白台面上的可编辑三维装置"
+  default_prompt: "使用 $ryo-optical-schematic，把我的二维光路图做成可编辑的 Blender 模型，按 Ryo 成片风格渲染斜视图和俯视图。"

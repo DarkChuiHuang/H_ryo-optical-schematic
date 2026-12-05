@@ -1,0 +1,20 @@
+{
+  "title": "Polarization analysis",
+  "source": "examples/polarization-input.svg",
+  "height": 0.47,
+  "components": [
+    {"id": "S", "kind": "laser", "p": [-2.45, 0], "axis": [1, 0], "size": 1.75, "label": "Laser", "label_xy": [-3.05, -0.6]},
+    {"id": "H", "kind": "waveplate", "p": [-1.32, 0], "axis": [1, 0], "size": 0.78, "label": "HWP", "label_xy": [-1.32, -0.55]},
+    {"id": "P", "kind": "splitter", "p": [0, 0], "axis": [1, -1], "size": 0.61, "label": "PBS", "label_xy": [0, -0.58]},
+    {"id": "DT", "kind": "detector", "p": [1.5, 0], "axis": [-1, 0], "size": 1.6, "label": "D (T)", "label_xy": [2.1, -0.65]},
+    {"id": "DR", "kind": "detector", "p": [0, 1.42], "axis": [0, -1], "size": 1.6, "label": "D (R)", "label_xy": [-0.87, 1.72]}
+  ],
+  "paths": [
+    {"name": "Input", "color": "gold", "via": ["S", "H", "P"]},
+    {"name": "Transmitted", "color": "gold", "via": ["P", "DT"]},
+    {"name": "Reflected", "color": "gold", "via": ["P", "DR"]}
+  ],
+  "fibres": [],
+  "camera": {"direction": [-3.1, -10, 9.8], "margin": 1.15},
+  "render": {"width": 1400, "height": 850, "samples": 48}
+}
