@@ -4,13 +4,12 @@ from pathlib import Path
 
 import bpy
 from mathutils import Vector
+from ryo_layout import BEAM_COLORS, DISC_THICKNESS
 
 
 FLOOR_Z = -.004
-BEAM_COLORS = {"gold": (1, .248, .101), "gold_arm": (1, .375, .058), "violet": (.28, .009, .28)}
 BEAM_POWERS = {"gold": 5.0, "gold_arm": 2.45, "violet": 1.65}
 HALOS = {"gold": (2.43, .91, .155), "gold_arm": (1.18, .46, .074), "violet": (.32, .19, .78)}
-DISC_THICKNESS = {"imaging": .032, "lens": .041, "waveplate": .037, "filter": .040}
 
 
 def load_look(scene, hdri):
@@ -21,6 +20,14 @@ def load_look(scene, hdri):
         chosen.node_groups = ["Ryo | Optical finish"]
     mats = {m.name.removeprefix("Ryo | "): m for m in chosen.materials}
     scene.world = chosen.worlds[0]
+    if hdri is None:
+        # Avoid unbound environment textures (magenta). Keep the existing area lights and cards.
+        scene.world = bpy.data.worlds.new("Neutral studio")
+        scene.world.use_nodes = True
+        bg = next(n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND")
+        bg.inputs["Color"].default_value = (.85, .89, .98, 1)
+        bg.inputs["Strength"].default_value = .74
+        return mats, chosen.node_groups[0]
     image = bpy.data.images.load(str(hdri))
     image.pack()
     for node in scene.world.node_tree.nodes:

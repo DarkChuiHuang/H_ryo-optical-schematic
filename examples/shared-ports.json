@@ -1,0 +1,19 @@
+{
+  "title": "Two beams reflected by a shared mirror",
+  "height": 0.8,
+  "colors": {"blue": [0.025, 0.29, 1.0]},
+  "components": [
+    {"id": "S1", "kind": "laser", "p": [-2.1, 0.3], "axis": [1, 0], "size": 1.3, "label": "S1", "label_xy": [-2.6, 1.04]},
+    {"id": "S2", "kind": "laser", "p": [-2.1, -0.3], "axis": [1, 0], "size": 1.3, "label": "S2", "label_xy": [-2.6, -0.86]},
+    {"id": "M", "kind": "mirror", "p": [0, 0], "axis": [-1, 1], "size": 1.42,
+     "ports": {"A": [0.3, 0.3], "B": [-0.3, -0.3]}, "label": "M", "label_xy": [0.51, -0.45]},
+    {"id": "D1", "kind": "detector", "p": [0.3, 1.8], "axis": [0, -1], "size": 1.25, "label": "D1", "label_xy": [1.19, 2.16]},
+    {"id": "D2", "kind": "detector", "p": [-0.3, 1.8], "axis": [0, -1], "size": 1.25, "label": "D2", "label_xy": [-0.86, 2.16]}
+  ],
+  "paths": [
+    {"name": "Upper", "color": "gold", "via": ["S1", "M.A", "D1"]},
+    {"name": "Lower", "color": "blue", "via": ["S2", "M.B", "D2"]}
+  ],
+  "camera": {"direction": [-6, -4, 17], "margin": 1.18},
+  "render": {"width": 1200, "height": 900, "samples": 48}
+}

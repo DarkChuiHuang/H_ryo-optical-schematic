@@ -11,21 +11,12 @@ from mathutils import Vector
 # Only this isolated renderer imports local skill modules.
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ryo_builtin
 import ryo_studio as studio
 from ryo_fibres import shape_fibre
+from ryo_layout import SOURCE, read_layout
 
 Z = Vector((0, 0, 1))
-SOURCE = {
-    "laser": "Laser source", "detector": "Photodetector", "slm": "Spatial light modulator",
-    "crystal": "Planar lens", "filter": "Planar lens", "waveplate": "Planar lens",
-    "lens": "Biconvex spherical lens", "flat_lens": "Planar lens",
-    "mirror": "Mirror", "splitter": "Prism",
-    "coupler": "Detector", "objective": "Objective lens", "camera": "CCD Camera",
-}
-
-
-def vec(p, height):
-    return Vector(p if len(p) == 3 else (*p, height))
 
 
 def block(name, position, dims, material, collection, yaw=0, bevel=0):
@@ -79,8 +70,15 @@ def place_asset(original, name, coll, port, normal, scale, local_port=None):
 
 
 def spline(original, name, points, coll, settings):
-    obj = original.copy()
-    obj.data = original.data.copy()
+    if original is None:
+        data = bpy.data.curves.new(name, "CURVE")
+        data.dimensions, data.bevel_resolution, data.use_fill_caps = "3D", 4, True
+        data.bevel_depth = settings["Radius"] if "Radius" in settings else settings["Width"]/2
+        data.materials.append(settings["Material"])
+        obj = bpy.data.objects.new(name, data)
+    else:
+        obj = original.copy()
+        obj.data = original.data.copy()
     coll.objects.link(obj)
     obj.name = name
     obj.location, obj.rotation_euler, obj.scale = (0, 0, 0), (0, 0, 0), (1, 1, 1)
@@ -91,7 +89,8 @@ def spline(original, name, points, coll, settings):
         for bp, point in zip(curve.bezier_points, points):
             bp.co = point
             bp.handle_left_type = bp.handle_right_type = "VECTOR"
-    gn(obj, **settings)
+    if original is not None:
+        gn(obj, **settings)
     return obj
 
 
@@ -126,38 +125,16 @@ def make_camera(name, direction, points, scene, coll, margin):
     return obj
 
 
-def components_and_paths(spec):
-    rows = spec["components"]
-    ids = [r["id"] for r in rows]
-    if len(ids) != len(set(ids)):
-        raise ValueError("Repeated component ID")
-    optics = {}
-    for r in rows:
-        kind = r["kind"]
-        if kind not in {*SOURCE, "dmd"}:
-            raise ValueError(f"Unmapped component {kind}. Add its geometry and port or resolve the symbol.")
-        p = vec(r["p"], spec["height"])
-        normal = Vector((*r["axis"], 0))
-        if normal.length < 1e-8 or r["size"] <= 0:
-            raise ValueError(f"Invalid orientation or size at {r['id']}")
-        optics[r["id"]] = (p, normal.normalized(), r)
-    for path in spec["paths"]:
-        if len(path["via"]) < 2:
-            raise ValueError(f"Path has no segment: {path['name']}")
-        for a, b in zip(path["via"], path["via"][1:]):
-            if (optics[a][0] - optics[b][0]).length < 1e-6:
-                raise ValueError(f"Zero-length segment {a} to {b}")
-    for f in spec.get("fibres", []):
-        if optics[f["from"]][2]["kind"] != "coupler" or optics[f["to"]][2]["kind"] != "detector":
-            raise ValueError("Fibre endpoints must be coupler, detector")
-    return optics
-
-
 def build(args):
     if not bpy.app.background:
         raise RuntimeError("Launch a separate background Blender process for this builder")
-    cfg = json.loads(args.layout.read_text(encoding="utf-8-sig"))
-    optics = components_and_paths(cfg)
+    cfg, positions = read_layout(args.layout)
+    ports = {key: Vector(p) for key, p in positions.items()}
+    optics = {r["id"]: (ports[r["id"]], Vector((*r["axis"], 0)).normalized(), r)
+              for r in cfg["components"]}
+    if bool(args.library) != bool(args.hdri):
+        raise ValueError("Provide both --library and --hdri, or omit both for built-in models")
+    args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     outputs = [args.out / n for n in ("optical-setup.blend", "render.png", "top.png")]
     if any(p.exists() for p in [*outputs, args.out / "layout.json"]):
@@ -166,23 +143,29 @@ def build(args):
     scene = bpy.context.scene
     scene.name = cfg.get("title", "Optical setup")[:62]
     scene["source"] = cfg.get("source", "")
-    scene["credit"] = "Optical component assets: Ryo Mizuta Graphics. Environment: Brown Photostudio 02, Poly Haven."
+    scene["model_source"] = "library" if args.library else "builtin"
+    scene["credit"] = ("Optical component assets: Ryo Mizuta Graphics. Environment: Brown Photostudio 02, Poly Haven."
+                       if args.library else "Procedural schematic models, neutral studio environment.")
     info = bpy.data.texts.new("Optical layout.json")
     info.use_fake_user = True
     info.write(json.dumps(cfg, indent=2, ensure_ascii=False))
-    with bpy.data.libraries.load(str(args.library), link=False) as (src, dst):
-        names = sorted({SOURCE[r["kind"]] for r in cfg["components"] if r["kind"] in SOURCE} |
-                       {"Beam"} | ({"Optical fibre", "Connector"} if cfg.get("fibres") else set()))
-        missing = set(names) - set(src.objects)
-        if missing:
-            raise ValueError(f"Missing library objects: {missing}")
-        dst.objects = list(names)
-    library = {obj.name: obj for obj in dst.objects}
+    library = {}
+    if args.library:
+        with bpy.data.libraries.load(str(args.library.resolve()), link=False) as (src, dst):
+            names = sorted({SOURCE[r["kind"]] for r in cfg["components"] if r["kind"] in SOURCE} |
+                           {"Beam"} | ({"Optical fibre", "Connector"} if cfg.get("fibres") else set()))
+            missing = set(names) - set(src.objects)
+            if missing:
+                raise ValueError(f"Missing library objects: {missing}")
+            dst.objects = list(names)
+        library = {obj.name: obj for obj in dst.objects}
     col = {}
     for name in ("Optics", "Free-space beams", "Fibres", "Labels", "Studio", "Studio reflections"):
         col[name] = bpy.data.collections.new(name)
         scene.collection.children.link(col[name])
-    mat, compositor = studio.load_look(scene, args.hdri)
+    mat, compositor = studio.load_look(scene, args.hdri.resolve() if args.hdri else None)
+    if not library:
+        mat.update(ryo_builtin.finishes())
     colors = {**studio.BEAM_COLORS, **cfg.get("colors", {})}
     colors_at_ports = {port: colors[path["color"]] for path in cfg["paths"] for port in path["via"]}
     rig = col["Studio reflections"]
@@ -206,6 +189,10 @@ def build(args):
                 if material == "dmd":
                     panel.data.materials[0] = studio.aperture(panel, mat["dmd"], port, rig, size,
                                                              colors_at_ports.get(key))
+        elif not library:
+            finish_key = ryo_builtin.instrument(r, port, axis, mat, col["Optics"], block, move,
+                                                studio.aperture, rig, colors_at_ports.get(key),
+                                                studio.DISC_THICKNESS)
         elif kind == "coupler":
             obj = library["Detector"].copy()
             col["Optics"].objects.link(obj)
@@ -216,7 +203,9 @@ def build(args):
             obj.location = port - axis*(.464916*size)
         else:
             native = library[SOURCE[kind]]
-            anchor = {"laser":(2.41276,.33478,.335), "detector":(1.195,.35149,.234),
+            # V1's mirror coating is on the +Y face, not at the center of its substrate.
+            anchor = {"mirror":(0,.025,-.06),
+                      "laser":(2.41276,.33478,.335), "detector":(1.195,.35149,.234),
                       "slm":(2.1242,-1.0058,.3274)}.get(kind)
             anchor = r.get("socket_local", anchor)
             factor = size
@@ -275,8 +264,8 @@ def build(args):
                 continue
             color = path["color"]
             width = cfg.get("beam_width", .012 if color == "gold_arm" else .016)
-            start, end = optics[a][0], optics[b][0]
-            obj = spline(library["Beam"], a+" -> "+b, [start, end], col["Free-space beams"],
+            start, end = ports[a], ports[b]
+            obj = spline(library.get("Beam"), a+" -> "+b, [start, end], col["Free-space beams"],
                          {"Material": beams[color], "Width": width, "Height": width})
             studio.spill(rig, start, end, color, colors[color])
             obj["routes"] = path["name"]
@@ -290,15 +279,24 @@ def build(args):
         radius = f.get("radius", f.get("stage_contact", {}).get("radius", .016))
         if radius <= 0:
             raise ValueError(f"{a} ~ {b}: sheath radius must be positive")
-        cable = spline(library["Optical fibre"], a+" ~ "+b, [], col["Fibres"],
-                       {"Radius": radius, "End fitting 1": None, "End fitting 2": None,
-                        "Cross-section resolution": 32, "Fibre smoothness": 480})
+        settings = ({"Radius": radius, "End fitting 1": None, "End fitting 2": None,
+                     "Cross-section resolution": 32, "Fibre smoothness": 480} if library
+                    else {"Radius": radius, "Material": mat["jacket"]})
+        cable = spline(library.get("Optical fibre"), a+" ~ "+b, [], col["Fibres"], settings)
         shape_fibre(cable, f, tail, end+face*stem, -n, -face, studio.FLOOR_Z, radius)
-        plug = library["Connector"].copy()
-        col["Fibres"].objects.link(plug)
+        if library:
+            plug = library["Connector"].copy()
+            col["Fibres"].objects.link(plug)
+            plug.scale = (.95,.95,stem/.17338)
+        else:
+            bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=radius*2.5, depth=stem)
+            plug = bpy.context.object
+            for v in plug.data.vertices:
+                v.co.z -= stem/2
+            plug.data.materials.append(mat["silver"])
+            move(plug, col["Fibres"])
         plug.name,plug.location,plug.rotation_mode = b+" | ferrule",end+face*stem,"QUATERNION"
         plug.rotation_quaternion = face.to_track_quat("Z","Y")
-        plug.scale = (.95,.95,stem/.17338)
     bpy.context.view_layer.update()
     points = []
     dg = bpy.context.evaluated_depsgraph_get()
@@ -374,7 +372,13 @@ def build(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for key in ("layout","library","hdri","out"):
-        parser.add_argument("--"+key,required=True,type=Path)
+        parser.add_argument("--"+key, required=key in ("layout", "out"), type=Path)
     parser.add_argument("--gpu",action="store_true")
     parser.add_argument("--percent",type=int,default=100,choices=range(1,101),metavar="1..100")
-    build(parser.parse_args(sys.argv[sys.argv.index("--")+1:]))
+    args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    build(args)
+    # Check the saved file, not just the in-memory scene. Runs only in this background job.
+    import runpy
+    verifier = Path(__file__).resolve().with_name("verify_scene.py")
+    bpy.ops.wm.open_mainfile(filepath=str(args.out/"optical-setup.blend"), load_ui=False, use_scripts=False)
+    runpy.run_path(str(verifier), run_name="__main__")

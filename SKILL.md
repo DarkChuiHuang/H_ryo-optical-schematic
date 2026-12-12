@@ -1,14 +1,30 @@
 ---
 name: ryo-optical-schematic
-description: 根据二维实验光路图、论文装置图或 Ryo Mizuta 教程，用 Blender MCP 创建可编辑三维光路，复现 Ryo 的明亮白台面、真实镜面和分束晶体、局部激光辉光以及自然垂落的光纤，并渲染斜视图和俯视核对图。
+description: Turn 2D optical setups and interferometer diagrams into editable Blender scenes with Ryo-style lighting, oblique renders and top views. 用于把论文实验装置图、光路原理图或 Ryo 教程重建为三维光路，核对分束、往返、共享镜面和光纤连接。
 ---
 
 # Ryo 三维光路图
 
-先读新图与图注确定光路，再参照[认可的成片](references/成片参考.png)布置材质和灯光。各处应呈现的细节、怎样判断偏差、如何调整，都在[成片标准](references/成片标准.md)。具体 MCP 命令、布局字段与素材来源见[操作指南](references/操作指南.md)。
+Use this folder as the skill root. Read the source diagram and caption, map physical components and ports to a layout JSON, then render and verify both views. The CLI needs no MCP or agent-specific API. Use the user's language for the handoff.
 
-1. **读图。** 给每个元件和实际端口编号。沿光束逐支记录透射、反射、分束、合束和往返。用同一 ID 表示重复经过同一元件。区分自由空间光、光纤和电连接。把无法判定且会改变拓扑的端口标出来。长度缺少标尺时采用示意比例。
-2. **建布局。** 在独立输出目录旁编写布局 JSON。[二维偏振分析图](examples/polarization-input.svg)和[对应布局](examples/polarization.json)示范如何从一张新图开始。[双 DMD 布局](examples/tutorial.json)给出了 12 分 19 秒成片里的器件、镜面方向与两根光纤。新图使用自己的器件、位置、波长标色和端口。
-3. **布线。** 自由空间光穿过功能面。光纤是有直径的实体，从耦合头沿轴出线，平滑下垂，在台面承托一段，再抬起接入探测器。按新器件的高度和实际空间放置弯道，保留投影，让阴影随离台高度自然变化。
-4. **渲染。** 用 Blender MCP 查询插件和场景，再通过 `scripts/launch_mcp.py` 启动独立 Blender 作业。后台入口是 `scripts/build_scene.py`。两者都会读取随技能携带的 `assets/ryo-look.blend`，并按新布局放置倒影卡、补光和光束辉光。元件库和 HDRI 从本地项目素材目录读取。
-5. **验收。** 先用正俯视图逐段核对端口，再用斜视图检查光纤接触、DMD 倒影、晶体顶面、圆片侧缘、光束与空台面的亮度。需要修订已认可的版本时，另存工程，用同一相机、同一比例并排比较全图与局部。用 `scripts/verify_scene.py` 重新打开工程核对几何和输出。交付可编辑的 `.blend`、布局、主图及俯视图，并说明影响读图的推定。
+## 读图与建模
+
+1. 以用户指定的原理图和图注为准，其他参考图只用于指定细节。沿每个源追到各终端，区分透射、反射、分束、合束、往返、光纤与电连接。交叉处用端口与箭头判断是否相连。只在关键端口无法判定时请求局部清晰图。无标尺时用示意比例。
+2. 将新布局写在可写的工作目录，保留原图与已有成果。参考[偏振原图](examples/polarization-input.svg)和[对应布局](examples/polarization.json)、[共享反射镜](examples/shared-ports.json)或[双 DMD 与光纤](examples/tutorial.json)。一个实物只建一次。同一位置往返复用 ID，不同入射点用 `ports`，路径引用如 `M.A`。只有复现教程时才照搬教程布局。
+3. 光束应穿过有效面。光纤从接头沿轴伸出，平顺落台、受台面承托后再抬升。按新布局设置标签、光束颜色、视角与留白。字段说明、特殊器件和可选 MCP 调用见[操作指南](references/操作指南.md)。
+
+## 运行与验证
+
+以下命令在本技能根目录执行。也可从任意目录用脚本绝对路径。替换布局和输出路径，给每次试渲与正式渲染使用不同的新目录。Windows 可把 `python` 换为 `py`，其他系统可用 `python3`。
+
+```sh
+python scripts/run.py --layout examples/polarization.json --check
+python scripts/run.py --layout examples/polarization.json --out ./preview --builtin --percent 25
+```
+
+- **有 Blender 和 Python**。先校验新布局，按实际情况选择渲染方式。有原版元件库与 HDRI 时传 `--assets-dir "素材目录"` 获取教程外观。没有外部素材时用 `--builtin`，沿用随附材质与灯光，器件为简化模型。正式渲染去掉 `--percent 25`。找不到 Blender 时指定 `--blender "可执行文件路径"`。
+- **只有 Blender 或 MCP**。按[操作指南](references/操作指南.md)用 Blender 自带 Python 在独立后台进程执行。避免在用户正在编辑的场景里运行建模脚本。
+- **没有 Blender**。可用 Python 标准库执行 `--check`，交付布局、检查状态和可复现命令。没有执行权限时注明未运行。缺少支持的器件几何时说明具体限制，保留真实端口关系。
+- **验收**。渲染完成后会重开工程自动检查。确认退出码为 0 且日志含 `PASS:`。再用 `top.png` 与原图逐支核对端口和反射方向，用 `render.png` 检查接头、标签、玻璃分面、倒影、局部光晕和白台面，参照[成片标准](references/成片标准.md)与[参考图](references/成片参考.png)。程序检查无法判断是否忠实读图，也不做物理光线追迹。
+
+交付 `optical-setup.blend`、`layout.json`、`render.png`、`top.png`，说明使用的模型、影响读图的推定及尚未验证的内容。
