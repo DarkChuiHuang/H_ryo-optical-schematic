@@ -1,4 +1,4 @@
-# Ryo 三维光路图 · Optical schematics for Blender
+# H_ryo-optical-schematic · Ryo 三维光路图 · Optical schematics for Blender
 
 把二维光路图重建为可编辑的 Blender 工程，生成斜视图、正俯视图和布局 JSON。支持具备文件和命令行能力的 agent，也可手动运行。读图和编写布局由 agent 或使用者完成，脚本从 JSON 建模。
 
@@ -6,19 +6,23 @@
 
 ## 给另一个 agent 使用
 
-解压后将整个 `ryo-optical-schematic/` 文件夹放入对应项目目录，确保 `SKILL.md` 在这一层，旁边有 `scripts/`、`assets/` 和 `examples/`。私有仓库需要访问权限，离线分发可直接使用压缩包。
+**Codex 调用** · `$H_ryo-optical-schematic`
+
+如果客户端严格执行 [Agent Skills 命名规范](https://agentskills.io/specification#name-field)，请将安装副本的目录名和 `SKILL.md` 的 `name` 一并改为 `h-ryo-optical-schematic`，并把 `agents/openai.yaml` 默认提示词里的调用名换成 `$h-ryo-optical-schematic`。
+
+解压后将整个 `H_ryo-optical-schematic/` 文件夹放入对应项目目录，确保 `SKILL.md` 在这一层，旁边有 `scripts/`、`assets/` 和 `examples/`。私有仓库需要访问权限，离线分发可直接使用压缩包。
 
 | 宿主与官方说明 | 从项目根目录起的入口 |
 |---|---|
-| [Codex](https://developers.openai.com/codex/skills/) · [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `.agents/skills/ryo-optical-schematic/SKILL.md` |
-| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/ryo-optical-schematic/SKILL.md` |
+| [Codex](https://developers.openai.com/codex/skills/) · [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `.agents/skills/H_ryo-optical-schematic/SKILL.md` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/H_ryo-optical-schematic/SKILL.md` |
 | 其他能读文件、运行命令的 agent | 任意可读目录，提示中给出 `SKILL.md` 的位置 |
 
 表中是按官方文档整理的发现路径。云端 agent 还需要在实际执行命令的机器上能访问 Blender、布局与所选素材。
 
 普通 agent 可以直接读取 [SKILL.md](SKILL.md)。`agents/openai.yaml` 仅用于界面展示。给它原理图和这段话即可开始。
 
-> 请读取 ryo-optical-schematic/SKILL.md，按附图重建光路。先检查布局，再用 Blender 渲染并核对分支和端口。给我工程、布局、斜视图和俯视图，注明简化与推定。
+> 请读取 H_ryo-optical-schematic/SKILL.md，按附图重建光路。先检查布局，再用 Blender 渲染并核对分支和端口。给我工程、布局、斜视图和俯视图，注明简化与推定。
 
 **For other agents** — Read [SKILL.md](SKILL.md) from the extracted folder, map the user's diagram to a new layout using [the sample](examples/polarization.json), run the checks below and compare the top view with the source. No MCP server, API key or Python packages are required. Blender is required for 3D output. Use `--builtin` for procedural components or `--assets-dir` for the original assets.
 

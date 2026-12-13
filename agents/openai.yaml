@@ -1,4 +1,4 @@
 interface:
-  display_name: "Ryo 三维光路图"
+  display_name: "H_ryo-optical-schematic · Ryo 三维光路图"
   short_description: "将二维光路转成可编辑的 Blender 装置，渲染斜视图并核对俯视光路"
-  default_prompt: "使用 $ryo-optical-schematic，把我的二维光路图做成可编辑的 Blender 模型，按 Ryo 成片风格渲染斜视图和俯视图。"
+  default_prompt: "使用 $H_ryo-optical-schematic，把我的二维光路图做成可编辑的 Blender 模型，按 Ryo 成片风格渲染斜视图和俯视图。"

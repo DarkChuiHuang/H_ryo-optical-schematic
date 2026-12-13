@@ -1,5 +1,5 @@
 ---
-name: ryo-optical-schematic
+name: H_ryo-optical-schematic
 description: Turn 2D optical setups and interferometer diagrams into editable Blender scenes with Ryo-style lighting, oblique renders and top views. 用于把论文实验装置图、光路原理图或 Ryo 教程重建为三维光路，核对分束、往返、共享镜面和光纤连接。
 ---
 
